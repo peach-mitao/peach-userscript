@@ -787,7 +787,7 @@ describe('JAV 用户脚本', () => {
       const url = new URL(await opened.page.evaluate(() => window.javMock.calls[0]!.url));
       assert.equal(url.searchParams.get('code'), null);
       assert.equal(await opened.page.locator(ROOT).locator('.bar strong').innerText(), 'STZY-019');
-      await opened.page.locator(ROOT).getByRole('button', {name:'识别本页全部番号', exact:true}).click();
+      await opened.page.locator(ROOT).getByRole('button', {name:'查看本页番号', exact:true}).click();
       const list = opened.page.locator('#peach-jav-batch');
       await list.getByRole('checkbox', {name:'选择 STZY-019', exact:true}).waitFor();
       assert.equal(await list.locator('.batch-row').count(), 1);
@@ -1024,6 +1024,8 @@ describe('JAV 用户脚本', () => {
     const { page } = opened;
     try {
       await ready(page, '配置 Peach');
+      const area = page.locator(ROOT).locator('.action-area');
+      assert.deepEqual(await area.locator('button:visible').allTextContents(), ['配置 Peach']);
       await button(page).click();
       await fillSettings(page, BASE, TOKEN);
       await ready(page);
@@ -1712,7 +1714,7 @@ describe('JAV 用户脚本', () => {
     try {
       assert.equal(await page.evaluate(() => document.compatMode), 'BackCompat');
       await entry.getByRole('button', {name:'Peach 设置与更新'}).click();
-      const scan = entry.getByRole('button', {name:'识别本页全部番号', exact:true});
+      const scan = entry.getByRole('button', {name:'查看本页番号', exact:true});
       await scan.waitFor();
       assert.equal(await page.locator('#peach-jav-batch').count(), 0);
       await scan.click();
@@ -1750,7 +1752,7 @@ describe('JAV 用户脚本', () => {
     const {page} = opened;
     try {
       await ready(page, '已有该影片');
-      await page.locator(ROOT).getByRole('button', {name:'识别本页全部番号',exact:true}).click();
+      await page.locator(ROOT).getByRole('button', {name:'查看本页番号',exact:true}).click();
       const list = page.locator('#peach-jav-batch');
       await list.locator('.batch-row-status', {hasText:'已有'}).waitFor();
       assert.equal(await list.getByRole('checkbox', {name:'选择 SSIS-057',exact:true}).isDisabled(), true);
@@ -2106,7 +2108,7 @@ describe('JAV 用户脚本', () => {
     try {
       await ready(page);
       await page.locator(ROOT).locator('.bar-title').getByRole('img',{name:'河北彩花',exact:true}).waitFor();
-      await page.locator(ROOT).getByRole('button',{name:'识别本页全部番号',exact:true}).click();
+      await page.locator(ROOT).getByRole('button',{name:'查看本页番号',exact:true}).click();
       const list = page.locator('#peach-jav-batch');
       await list.locator('.batch-row').first().getByRole('img',{name:'河北彩花',exact:true}).waitFor();
       const queried = await page.evaluate(() => window.javMock.peopleRequests.map(url => new URL(url).searchParams.getAll('performers')));
@@ -2136,7 +2138,7 @@ describe('JAV 用户脚本', () => {
       html:'<nav>PS5 PS4</nav><p>商品番号 dasd00911</p><img alt="DASD00911">',resolved:'DASD-911'});
     try {
       await ready(opened.page);
-      await opened.page.locator(ROOT).getByRole('button',{name:'识别本页全部番号',exact:true}).click();
+      await opened.page.locator(ROOT).getByRole('button',{name:'查看本页番号',exact:true}).click();
       const list=opened.page.locator('#peach-jav-batch');
       await list.getByRole('checkbox',{name:'选择 DASD-911',exact:true}).waitFor();
       assert.equal(await list.locator('.batch-row').count(),1);
@@ -2153,7 +2155,7 @@ describe('JAV 用户脚本', () => {
       html:'<nav>PS5 PS4</nav><p>商品番号 dasd00911</p>',automatic:false});
     try {
       await pending(opened.page,1);
-      await opened.page.locator(ROOT).getByRole('button',{name:'识别本页全部番号',exact:true}).click();
+      await opened.page.locator(ROOT).getByRole('button',{name:'查看本页番号',exact:true}).click();
       await pending(opened.page,2);
       await reply(opened.page,1,body('idle','DASD-911'));
       const list=opened.page.locator('#peach-jav-batch');
@@ -2386,7 +2388,7 @@ describe('JAV 用户脚本', () => {
     } finally {await opened.close();}
   });
 
-  it('已入库卡片将识别番号与打开馆藏放在同一行', async () => {
+  it('已入库卡片在打开馆藏下方显示整宽的本页番号入口', async () => {
     const opened = await open(browser, { automatic: false });
     const { page } = opened;
     try {
@@ -2394,12 +2396,13 @@ describe('JAV 用户脚本', () => {
       await reply(page, 0, { ...body('owned'), asset_id: 4321 } as Body);
       await ready(page, '在 Peach 中打开');
       const area = page.locator(ROOT).locator('.action-area');
-      assert.equal(await area.locator(':scope > .action-row').count(), 1);
+      assert.equal(await area.locator(':scope > .action-row').count(), 2);
       const openButton = await button(page).boundingBox();
-      const scan = await area.getByRole('button', { name: '识别本页全部番号', exact: true }).boundingBox();
+      const scan = await area.getByRole('button', { name: '查看本页番号', exact: true }).boundingBox();
       assert.ok(openButton && scan);
-      assert.equal(openButton.y, scan.y);
-      assert.ok(scan.x >= openButton.x + openButton.width);
+      assert.equal(openButton.x, scan.x);
+      assert.equal(openButton.width, scan.width);
+      assert.ok(scan.y >= openButton.y + openButton.height);
       assert.deepEqual(opened.problems, []);
     } finally { await opened.close(); }
   });
@@ -3110,8 +3113,8 @@ describe('JAV 用户脚本', () => {
     } finally { await opened.close(); }
   });
 
-  it('按钮区：主按钮单独一行，次要操作带图标两个一行，识别本页番号是图标键；跟踪中不给查询键', async () => {
-    const opened = await open(browser, { want: null });
+  it('想要和本页番号平分次要操作行，跟踪期间隐藏查询键', async () => {
+    const opened = await open(browser, { want: null, automatic: false });
     const { page } = opened;
     try {
       const area = page.locator(ROOT).locator('.panel > .body > .action-area');
@@ -3121,22 +3124,28 @@ describe('JAV 用户脚本', () => {
           .map(button => `${button.classList.contains('primary') ? '★' : ''}${button.classList.contains('icon')
             ? `[${button.getAttribute('aria-label')}|${button.title}]` : `${button.querySelector('.action-icon') ? '◇' : ''}${button.textContent!.trim()}`}`))
         .filter(row => row.length));
+      await pending(page, 1);
+      const scanButton = area.getByRole('button', { name: '查看本页番号' });
+      const panelBefore = await page.locator(ROOT).boundingBox();
+      const scanBefore = await scanButton.boundingBox();
+      await reply(page, 0, { ...body('idle'), want: null } as Body);
       await ready(page);
       await area.getByRole('button', { name: '加入想要' }).waitFor();
-      assert.deepEqual(await rows(), [['★加入 Peach 馆藏'], ['◇加入想要', '[识别本页全部番号|识别本页全部番号]']]);
-      // 两个按钮平分一行，图标键是方形、贴在行尾。
+      assert.deepEqual(await page.locator(ROOT).boundingBox(), panelBefore);
+      assert.deepEqual(await scanButton.boundingBox(), scanBefore);
+      assert.deepEqual(await rows(), [['★加入 Peach 馆藏'], ['◇加入想要', '查看本页番号']]);
+      // 两个次要操作平分同一行。
       const [want, scan] = await Promise.all([area.getByRole('button', { name: '加入想要' }).boundingBox(),
-        area.getByRole('button', { name: '识别本页全部番号' }).boundingBox()]);
-      const box = (await area.boundingBox())!;
-      assert.ok(Math.abs(scan!.x + scan!.width - (box.x + box.width)) < 1 && Math.abs(scan!.width - scan!.height) < 1);
-      assert.ok(want!.width > box.width / 2);
+        scanButton.boundingBox()]);
+      assert.ok(want && scan);
+      assert.equal(want.y, scan.y);
+      assert.ok(Math.abs(want.width - scan.width) < 1);
       // 排进队列、前面还有别的番号：浮卡自己刷新，不给查询键；主按钮让给「提前处理」。
-      await page.evaluate(() => { window.javMock.automatic = false; });
       await button(page).click();
       await pending(page, 2);
       await reply(page, 1, { ...body('queued'), queue_position: 2 } as Body);
       await area.getByRole('button', { name: '提前处理' }).waitFor();
-      assert.deepEqual(await rows(), [['★◇提前处理'], ['◇加入想要', '[识别本页全部番号|识别本页全部番号]']]);
+      assert.deepEqual(await rows(), [['★◇提前处理'], ['◇加入想要', '查看本页番号']]);
       assert.equal(await area.getByRole('button', { name: '查询 Peach 状态' }).count(), 0);
       assert.equal(await button(page).isHidden(), true);
       assert.deepEqual(opened.problems, []);
@@ -3317,7 +3326,7 @@ describe('JAV 用户脚本', () => {
     const { page } = opened;
     try {
       const panel = page.locator('#peach-jav-updates'), section = panel.locator('.performer-follow');
-      const feed = panel.locator('.feed-toggle'), scan = panel.getByRole('button', { name: '识别本页全部番号' });
+      const feed = panel.locator('.feed-toggle'), scan = panel.getByRole('button', { name: '查看本页番号' });
       const primary = (node: typeof feed) => node.evaluate(button => button.classList.contains('primary'));
       await panel.getByRole('button', { name: '订阅新作', exact: true }).waitFor();
       assert.equal(await section.locator('strong').textContent(), '森日向子');
@@ -3327,13 +3336,13 @@ describe('JAV 用户脚本', () => {
         node.classList.contains('notice-group') ? 'notices' : node.classList.contains('performer-follow') ? 'performer'
           : node.classList.contains('shared-tasks') ? 'shared' : node.classList.contains('action-area') ? 'actions' : '').filter(Boolean)),
         ['notices', 'performer', 'shared', 'actions']);
-      // 未订阅时订阅是这张面板的主操作、单独一行；识别本页番号缩成下一行行尾的图标键。
+      // 未订阅时订阅是这张面板的主操作、单独一行；下一行显示本页番号入口。
       assert.equal(await primary(feed), true);
       assert.equal(await primary(scan), false);
       assert.deepEqual(await panel.locator('.action-area').evaluate(area => [...area.querySelectorAll(':scope > .action-row')]
         .map(row => [...row.querySelectorAll('button')].filter(button => button.offsetParent)
-          .map(button => button.getAttribute('aria-label') || button.textContent!.trim()))), [['订阅新作'], ['识别本页全部番号']]);
-      assert.equal(await scan.evaluate(button => button.classList.contains('icon')), true);
+          .map(button => button.getAttribute('aria-label') || button.textContent!.trim()))), [['订阅新作'], ['查看本页番号']]);
+      assert.equal(await scan.textContent(), '查看本页番号');
       assert.equal(await feed.getAttribute('aria-pressed'), 'false');
       const [lookup] = await page.evaluate(() => window.javMock.performerCalls);
       const asked = new URL(lookup!.url);

@@ -10,7 +10,7 @@
 // @supportURL   https://github.com/peach-mitao/peach-userscript/issues
 // @homepageURL  https://github.com/peach-mitao/peach-userscript
 // @license      AGPL-3.0-or-later
-// @version      0.7.22
+// @version      0.7.23
 // @description  Detect video codes on web pages, select titles, and send them to Peach for download and library import.
 // @description:zh-CN 识别网页中的番号，选择影片并交给 Peach 下载入库。
 // @description:zh-TW 識別網頁中的番號，選擇影片並交給 Peach 下載入庫。
@@ -407,6 +407,8 @@
     /* 按钮区（layoutActions）：每行按钮平分宽度；图标键与本页番号列表底部「重新识别」同一写法，带框的方形键。 */
     .action-area{display:grid;gap:8px;min-width:0}.action-row{display:flex;gap:8px;min-width:0}.action-spare{display:none}
     .action-row>.geist-button:not(.icon){flex:1 1 0;min-width:0}.action-keys{display:flex;gap:8px;flex:none;margin-left:auto}
+    .action-row:has(>[data-awaiting-status]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+    .action-row:has(>[data-awaiting-status])::before{content:'';align-self:center;justify-self:center;width:50%;height:8px;border-radius:var(--pill-radius);background:var(--color-background-tertiary-default)}
     .action-keys .geist-button.icon{border:1px solid var(--color-border-button-default);background:var(--color-background-primary-default);box-shadow:var(--elevation-xs)}
     .geist-button .action-icon{width:16px;height:16px;flex:none;fill:currentColor;stroke:none}
     .geist-button svg{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -607,7 +609,6 @@
 
   // 按钮区的动作图标：Remix Icon 4.9.1（同上授权）。键名即 Remix Icon 图标名，按钮与 Peach 前端同类动作用同一个图形。
   const ACTION_ICON_PATHS = {
-    'file-search-line': 'M15 4H5V20H19V8H15V4ZM3 2.9918C3 2.44405 3.44749 2 3.9985 2H16L20.9997 7L21 20.9925C21 21.5489 20.5551 22 20.0066 22H3.9934C3.44476 22 3 21.5447 3 21.0082V2.9918ZM13.529 14.4464C11.9951 15.3524 9.98633 15.1464 8.66839 13.8284C7.1063 12.2663 7.1063 9.73367 8.66839 8.17157C10.2305 6.60948 12.7631 6.60948 14.3252 8.17157C15.6432 9.48951 15.8492 11.4983 14.9432 13.0322L17.1537 15.2426L15.7395 16.6569L13.529 14.4464ZM12.911 12.4142C13.6921 11.6332 13.6921 10.3668 12.911 9.58579C12.13 8.80474 10.8637 8.80474 10.0826 9.58579C9.30156 10.3668 9.30156 11.6332 10.0826 12.4142C10.8637 13.1953 12.13 13.1953 12.911 12.4142Z',
     'exchange-line': 'M12.0049 22.0027C6.48204 22.0027 2.00488 17.5256 2.00488 12.0027C2.00488 6.4799 6.48204 2.00275 12.0049 2.00275C17.5277 2.00275 22.0049 6.4799 22.0049 12.0027C22.0049 17.5256 17.5277 22.0027 12.0049 22.0027ZM12.0049 20.0027C16.4232 20.0027 20.0049 16.421 20.0049 12.0027C20.0049 7.58447 16.4232 4.00275 12.0049 4.00275C7.5866 4.00275 4.00488 7.58447 4.00488 12.0027C4.00488 16.421 7.5866 20.0027 12.0049 20.0027ZM7.00488 13.0027H16.0049V15.0027H12.0049V18.0027L7.00488 13.0027ZM12.0049 9.00275V6.00275L17.0049 11.0027H8.00488V9.00275H12.0049Z',
     'speed-up-line': 'M20 13C20 15.2091 19.1046 17.2091 17.6569 18.6569L19.0711 20.0711C20.8807 18.2614 22 15.7614 22 13 22 7.47715 17.5228 3 12 3 6.47715 3 2 7.47715 2 13 2 15.7614 3.11929 18.2614 4.92893 20.0711L6.34315 18.6569C4.89543 17.2091 4 15.2091 4 13 4 8.58172 7.58172 5 12 5 16.4183 5 20 8.58172 20 13ZM15.293 8.29297 10.793 12.793 12.2072 14.2072 16.7072 9.70718 15.293 8.29297Z',
     'add-line': 'M11 11V5H13V11H19V13H13V19H11V13H5V11H11Z',
@@ -803,14 +804,14 @@
   }
 
   // 按钮区：主按钮单独一行整宽；次要操作每行最多两个、平分宽度，只有一个时占整行；
-  // 图标键排在第一行次要操作最右；已入库且没有次要操作时与打开馆藏同排，其余单独一行靠右。
+  // 查询状态的图标键跟在可见的次要操作后面。
   // 只在组成变了时重排，避免每次刷新都把按钮摘下再放回、丢掉键盘焦点。
   const actionIds = new WeakMap();
   let nextActionId = 0;
-  function layoutActions(area, main, secondary, icons, compact = false) {
+  function layoutActions(area, main, secondary, icons) {
     const id = button => { if (!actionIds.has(button)) actionIds.set(button, ++nextActionId); return actionIds.get(button); };
     const shown = secondary.filter(button => button && button !== main && !button.hidden), keys = icons.filter(button => !button.hidden);
-    const key = [compact, main ? id(main) : 0, ...shown.map(id), '|', ...keys.map(id)].join(',');
+    const key = [main ? id(main) : 0, ...shown.map(id), '|', ...keys.map(id)].join(',');
     if (area.dataset.layout === key) return false;
     area.dataset.layout = key;
     const row = (...nodes) => { const line = element('div', 'action-row'); line.append(...nodes); return line; };
@@ -819,7 +820,6 @@
     for (let index = 0; index < shown.length; index += 2) rows.push(row(...shown.slice(index, index + 2)));
     if (keys.length) {
       if (shown.length) rows[main ? 1 : 0].append(group);
-      else if (compact && main) rows[0].append(group);
       else rows.push(row(group));
     }
     // 隐藏的按钮仍留在区内（不占位），状态变了再排进来。
@@ -1641,15 +1641,16 @@
     layoutEntry();
   }
 
-  // 入口面板的按钮区：女优页上未订阅时「订阅新作」是主操作，识别本页番号缩成图标键；
-  // 其余时候（列表页、已订阅）识别本页番号就是这一屏最该做的事，仍是整宽主按钮，已订阅的按下态排在它下面。
+  // 未订阅的女优页优先显示「订阅新作」，其余页面优先显示番号列表入口。
   function layoutEntry() {
     const entry = updateEntry, follow = performerView?.button;
     if (!entry) return;
     const leads = Boolean(follow && !follow.hidden && follow.classList.contains('primary'));
-    entry.scan.hidden = leads; entry.scanKey.hidden = !leads;
+    entry.scan.classList.toggle('primary', !leads);
+    const label = configuration() ? PAGE_CODES_LABEL : '配置 Peach';
+    if (entry.scan.textContent !== label) entry.scan.textContent = label;
     // 订阅键换了位置就已离开指针，不必再等指针移开才换成「取消订阅」。
-    if (layoutActions(entry.area, leads ? follow : entry.scan, [follow].filter(Boolean), [entry.scanKey]) && follow) delete follow.dataset.fresh;
+    if (layoutActions(entry.area, leads ? follow : entry.scan, [follow, entry.scan], []) && follow) delete follow.dataset.fresh;
   }
 
   function paintPerformerSection(view, page) {
@@ -1732,14 +1733,13 @@
       });
       actions.append(settings, collapse, later);
       bar.append(element('strong', '', 'Peach'), actions);
-      const scan = control('识别本页全部番号', { primary: true }); scan.addEventListener('click', openPageActions);
-      const scanKey = control('识别本页全部番号', { icon: 'file-search-line' }); scanKey.addEventListener('click', openPageActions);
+      const scan = control(PAGE_CODES_LABEL); scan.addEventListener('click', openPageActions);
       // 提示组在最上，其次女优信息，再「其他任务」，按钮统一排在最下面；与作品浮卡同一顺序。
       const body = element('div', 'body'), tasks = sharedSection(), area = element('div', 'action-area');
       body.append(noticeGroup(tasks), performerSection(), tasks, area);
       launcher.addEventListener('click', () => { entryOpen = true; entryCollapsed = false; refreshUpdateEntry(); later.focus(); });
       panel.append(bar, body); entry.shadow.append(panel, launcher);
-      updateEntry = { ...entry, launcher, panel, body, collapse, scan, scanKey, area };
+      updateEntry = { ...entry, launcher, panel, body, collapse, scan, area };
       layoutEntry();
     }
     paintPerformer(performer);
@@ -2102,6 +2102,8 @@
       new Promise(resolve => { timer = setTimeout(resolve, 340); })]);
     clearTimeout(timer);
   }
+
+  const PAGE_CODES_LABEL = '查看本页番号';
 
   function openPageActions() {
     if (!configuration()) { configure(); return; }
@@ -2659,13 +2661,14 @@
   function render(view) {
     if (!alive(view)) return;
     view.summary.textContent = panelMode === 'collapsed' ? view.note.textContent : '';
+    const configured = Boolean(configuration());
     const terminalSuccess = ['ingested', 'owned'].includes(view.state) && !view.tracking && !view.organizeFailed;
     const opens = Boolean(terminalSuccess && libraryLink(view));
     view.button.disabled = view.busy || view.identity.conflict || terminalSuccess && !opens;
     view.button.setAttribute('aria-busy', String(view.busy));
     view.button.setAttribute('aria-disabled', String(view.busy || view.button.disabled));
     view.button.textContent = view.identity.conflict ? '番号存在冲突'
-      : !configuration() ? '配置 Peach'
+      : !configured ? '配置 Peach'
       : view.organizeFailed && !view.busy ? '重试整理'
       : opens ? '在 Peach 中打开'
       : terminalSuccess ? '已有该影片'
@@ -2674,10 +2677,10 @@
       : view.state === 'failed' && view.cause === 'magnet' ? '换一个磁力'
       : ['failed', 'no_match'].includes(view.state) ? '重试加入 Peach 馆藏' : '加入 Peach 馆藏';
     // 作品有特典版与通常版时：主按钮按本页的版本入库，副按钮改拿另一版；两版共用一个番号，入库一次后都回到同一状态。
-    const choosing = Boolean(view.identity.edition) && !view.identity.conflict && configuration()
+    const choosing = Boolean(view.identity.edition) && !view.identity.conflict && configured
       && !view.busy && ['加入 Peach 馆藏', '重试加入 Peach 馆藏'].includes(view.button.textContent);
     view.alternate.hidden = !choosing;
-    view.ahead.hidden = !configuration() || !canPrioritize({ state: view.state, queue_position: view.queuePosition });
+    view.ahead.hidden = !configured || !canPrioritize({ state: view.state, queue_position: view.queuePosition });
     paintWant(view.want, view.identity.conflict || view.identity.resolve ? undefined : view.wantState, view.state, view.wantBusy);
     if (choosing) {
       const retry = view.button.textContent.startsWith('重试') ? '重试' : '';
@@ -2688,7 +2691,7 @@
     // 排队、搜索、下载、整理中浮卡自己在刷新（逐个轮询中，或有共享进度快照）时不给查询键；
     // 轮询因断线、超时或满一小时停下，或提交后没收到回复时，只给刷新图标键。
     // 这时主按钮让给次要操作里最该做的一件，顺序与进度页一致：提前处理 > 加入想要。
-    const checking = Boolean(configuration()) && !view.identity.conflict && !view.organizeFailed && !terminalSuccess
+    const checking = configured && !view.identity.conflict && !view.organizeFailed && !terminalSuccess
       && (view.queryOnly || ACTIVE.has(view.state));
     const refreshing = (ACTIVE.has(view.state) || view.tracking) && (view.busy || sharedMode());
     view.button.hidden = checking;
@@ -2697,7 +2700,9 @@
     const main = !view.button.hidden ? view.button
       : [view.ahead, view.want].find(button => !button.hidden && !button.hasAttribute('data-added')) || null;
     for (const button of [view.button, view.alternate, view.ahead, view.want]) button.classList.toggle('primary', button === main);
-    layoutActions(view.area, main, [view.button, view.alternate, view.ahead, view.want], [view.recheck, view.scan], terminalSuccess);
+    view.scan.hidden = !configured;
+    view.scan.toggleAttribute('data-awaiting-status', view.busy && !view.statusText && !checking && !view.identity.conflict);
+    layoutActions(view.area, main, [view.button, view.alternate, view.ahead, view.want, view.scan], [view.recheck]);
     if (view.busy) {
       const spinner = element('span', 'ui-geist-spinner');
       spinner.setAttribute('aria-hidden', 'true');
@@ -3765,8 +3770,7 @@
     const { flow, progress, progressFill, steps } = buildFlow();
     const alternate = control('加入通常版'); alternate.dataset.action = 'add-alternate'; alternate.hidden = true;
     const ahead = dress(control('提前处理'), 'speed-up-line'); ahead.dataset.action = 'prioritize'; ahead.hidden = true;
-    // 识别本页番号是页面操作，在作品浮卡里只留图标键；手动查询只在没有自动跟踪、又需要核对状态时出现。
-    const scan = control('识别本页全部番号', { icon: 'file-search-line' }); scan.addEventListener('click', openPageActions);
+    const scan = control(PAGE_CODES_LABEL); scan.addEventListener('click', openPageActions);
     const recheck = control('查询 Peach 状态', { icon: 'refresh-line' }); recheck.dataset.action = 'query'; recheck.hidden = true;
     // 没发行或没资源的作品可以直接记进想要；次要按钮，不抢主按钮。
     const want = wantButton(() => void addMainWant(current));
@@ -3803,6 +3807,7 @@
       if (!view.identity.conflict && configuration() && !view.busy) void query(view);
     });
     note.textContent = item.conflict ? '页面身份不一致，请核对番号。' : configuration() ? '正在查询 Peach 馆藏' : '配置地址与令牌后，即可加入 Peach 馆藏。';
+    note.hidden = !item.conflict && !view.queryOnly && Boolean(configuration());
     button.addEventListener('click', () => {
       if (!alive(view) || view.busy || view.button.disabled) return;
       if (!configuration()) { configure(); return; }
