@@ -3504,9 +3504,9 @@ describe('JAV 用户脚本', () => {
       await frame.addScriptTag({ content: SCRIPT });
       const token = 'x'.repeat(43);
       for (const allow of [false, true]) {
+        const nonce = await page.evaluate(() => crypto.randomUUID());
         const dialog = page.waitForEvent('dialog');
-        const reply = page.evaluate(token => new Promise(resolve => {
-          const nonce = crypto.randomUUID();
+        const reply = page.evaluate(({token,nonce}) => new Promise(resolve => {
           const receive = (event: MessageEvent) => {
             if (event.data?.type === 'peach-userscript:paired' && event.data.nonce === nonce) {
               window.removeEventListener('message', receive);
@@ -3515,13 +3515,27 @@ describe('JAV 用户脚本', () => {
           };
           window.addEventListener('message', receive);
           document.querySelector('iframe')!.contentWindow!.postMessage({type:'peach-userscript:pair',nonce,token}, location.origin);
-        }), token);
+        }), {token,nonce});
         const prompt = await dialog;
         assert.ok(prompt.message().includes(BASE));
         if (allow) await prompt.accept(); else await prompt.dismiss();
         assert.equal(await reply, allow);
         assert.deepEqual(await frame.evaluate(() => JSON.parse(localStorage.getItem('peach.jav.pairing') || 'null')),
-          allow ? { base:BASE, token } : previous);
+          previous);
+        if (allow) {
+          const saved = await page.evaluate(nonce => new Promise(resolve => {
+            const receive = (event: MessageEvent) => {
+              if (event.data?.type !== 'peach-userscript:saved' || event.data.nonce !== nonce) return;
+              window.removeEventListener('message', receive);
+              resolve(event.data.ok);
+            };
+            window.addEventListener('message', receive);
+            document.querySelector('iframe')!.contentWindow!.postMessage({type:'peach-userscript:save',nonce}, location.origin);
+          }), nonce);
+          assert.equal(saved, true);
+          assert.deepEqual(await frame.evaluate(() => JSON.parse(localStorage.getItem('peach.jav.pairing')!)),
+            { base:BASE, token });
+        }
       }
     } finally { await context.close(); }
   });

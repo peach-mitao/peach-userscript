@@ -110,6 +110,7 @@
     let origin;
     try { origin = settings(location.origin, 'bridge-only').base; } catch { return; }
     if (window.parent === window || !document.querySelector('meta[name="peach-userscript-bridge"][content="1"]')) return;
+    let approved = null;
     addEventListener('message', event => {
       if (event.source !== window.parent || event.origin !== origin
         || typeof event.data?.nonce !== 'string' || !/^[a-f0-9-]{36}$/.test(event.data.nonce)) return;
@@ -119,16 +120,23 @@
         window.parent.postMessage({ type: 'peach-userscript:ready', protocol: 1, nonce,
           version: SCRIPT_VERSION, paired: configuration()?.base === origin, capabilities: canPair ? ['pair'] : [] }, origin);
       } else if (type === 'peach-userscript:pair' && canPair) {
+        approved = null;
+        const token = event.data.token;
+        if (typeof token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(token)
+          && window.confirm(`允许 Peach 用户脚本连接 ${origin} 吗？`)) {
+          approved = { nonce, token };
+        }
+        window.parent.postMessage({ type: 'peach-userscript:paired', nonce, ok: approved !== null }, origin);
+      } else if (type === 'peach-userscript:save' && canPair) {
+        if (!approved || approved.nonce !== nonce) return;
+        const { token } = approved;
+        approved = null;
         let ok = false;
         try {
-          const token = event.data.token;
-          if (typeof token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(token)
-            && window.confirm(`允许 Peach 用户脚本连接 ${origin} 吗？`)) {
-            GM_setValue(STORAGE_PAIRING, { base: origin, token });
-            ok = true;
-          }
+          GM_setValue(STORAGE_PAIRING, { base: origin, token });
+          ok = true;
         } catch { /* 脚本管理器拒绝保存时由配置页显示连接结果。 */ }
-        window.parent.postMessage({ type: 'peach-userscript:paired', nonce, ok }, origin);
+        window.parent.postMessage({ type: 'peach-userscript:saved', nonce, ok }, origin);
       }
     });
     return;
