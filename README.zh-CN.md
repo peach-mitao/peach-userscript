@@ -20,9 +20,9 @@
 ## 配置
 
 1. 安装 [Tampermonkey](https://www.tampermonkey.net/) 和[用户脚本](https://raw.githubusercontent.com/peach-mitao/peach-userscript/main/dist/peach-jav.user.js)。Chrome、Edge 等 Chromium 浏览器还需在 Tampermonkey 扩展详情中开启「允许用户脚本」或开发者模式，见 [Tampermonkey 权限设置说明](https://www.tampermonkey.net/faq.php?locale=zh_CN&q=Q209)。
-2. 在 Peach 配置下载渠道、目标目录与挂载路径。
-3. 在 Peach 的下载设置中启用浏览器添加，并生成专用令牌。
-4. 在脚本菜单填写 Peach 地址和令牌，允许脚本连接该地址。
+2. 打开自己的 Peach，在浏览器脚本设置里点「连接此浏览器」，核对弹出的 Peach 地址后允许连接。打开支持的作品页即可查馆藏。
+3. 需要下载时，在 Peach 配置本地下载器或网盘及目标目录，并选择脚本使用的默认渠道。只查馆藏可以跳过这一步。
+4. 旧版 Peach 仍可通过脚本菜单填写地址和专用令牌。
 
 浏览器须信任 Peach 的 HTTPS 证书；HTTP 仅支持回环地址。支持范围由[站点规则](docs/SITES.md)维护，登记不代表已取得真实站点与完整下载流程的联合验收。
 

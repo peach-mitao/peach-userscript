@@ -3474,11 +3474,55 @@ describe('JAV 用户脚本', () => {
           document.querySelector<HTMLIFrameElement>('#bridge')!.contentWindow!.postMessage({ type: 'peach-userscript:probe', nonce }, location.origin);
         });
       });
-      assert.deepEqual(Object.keys(result).sort(), ['nonce', 'paired', 'protocol', 'type', 'version']);
+      assert.deepEqual(Object.keys(result).sort(), ['capabilities', 'nonce', 'paired', 'protocol', 'type', 'version']);
+      assert.deepEqual(result.capabilities, []);
       assert.equal(result.version, VERSION);
       assert.equal(result.paired, true);
       assert.equal(JSON.stringify(result).includes(TOKEN), false);
       assert.equal(await frame.locator(ROOT).count(), 0);
+    } finally { await context.close(); }
+  });
+
+  it('浏览器在确认 Peach 地址后保存配对，取消连接保留先前实例', async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    try {
+      const bridgePath = '/integrations/peach-userscript-bridge';
+      await context.route('**/*', route => route.fulfill({ contentType:'text/html',
+        body:new URL(route.request().url()).pathname === bridgePath
+          ? '<meta name="peach-userscript-bridge" content="1">' : `<iframe src="${bridgePath}"></iframe>` }));
+      await page.goto(BASE);
+      const frame = page.frames().find(frame => frame.url().endsWith(bridgePath))!;
+      const previous = { base: 'https://previous.example.invalid', token:'previous-test-token' };
+      await frame.evaluate(previous => {
+        localStorage.setItem('peach.jav.pairing', JSON.stringify(previous));
+        Object.assign(window, {
+          GM_getValue: (key: string, fallback: unknown) => JSON.parse(localStorage.getItem(key) || 'null') ?? fallback,
+          GM_setValue: (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value)),
+        });
+      }, previous);
+      await frame.addScriptTag({ content: SCRIPT });
+      const token = 'x'.repeat(43);
+      for (const allow of [false, true]) {
+        const dialog = page.waitForEvent('dialog');
+        const reply = page.evaluate(token => new Promise(resolve => {
+          const nonce = crypto.randomUUID();
+          const receive = (event: MessageEvent) => {
+            if (event.data?.type === 'peach-userscript:paired' && event.data.nonce === nonce) {
+              window.removeEventListener('message', receive);
+              resolve(Object.keys(event.data).sort().join(',') === 'nonce,ok,type' && event.data.ok);
+            }
+          };
+          window.addEventListener('message', receive);
+          document.querySelector('iframe')!.contentWindow!.postMessage({type:'peach-userscript:pair',nonce,token}, location.origin);
+        }), token);
+        const prompt = await dialog;
+        assert.ok(prompt.message().includes(BASE));
+        if (allow) await prompt.accept(); else await prompt.dismiss();
+        assert.equal(await reply, allow);
+        assert.deepEqual(await frame.evaluate(() => JSON.parse(localStorage.getItem('peach.jav.pairing') || 'null')),
+          allow ? { base:BASE, token } : previous);
+      }
     } finally { await context.close(); }
   });
 });

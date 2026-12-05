@@ -1,11 +1,11 @@
 {
-  "version": "0.7.23",
+  "version": "0.7.24",
   "site_schema_version": 1,
   "install_url": "/integrations/peach-jav.user.js",
   "bridge_min_version": "0.5.1",
   "repository": "https://github.com/peach-mitao/peach-userscript",
   "files": {
-    "peach-jav.user.js": "e45872e596e3dbacc93cc8add55d1be214826aa135dbe557e47df96cb249849d",
+    "peach-jav.user.js": "d27eb0c8e9b5a3052291b41167e639f04d9c16968bc7b41af8de6e628574dc72",
     "jav-sites.json": "52d3c0e484eb2071a7d62e3421839f6215f06c0b8c635532020412b34d68d8cf"
   }
 }

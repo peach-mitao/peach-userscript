@@ -10,6 +10,8 @@
 
 ## 安装检测
 
+支持直接连接的桥在检测回复的 `capabilities` 中声明 `pair`。顶层 Peach 设置页向同源桥发送 `{type:"peach-userscript:pair",nonce,token}`。脚本在浏览器确认框显示来源地址，用户允许后将当前地址与凭据一起存进脚本管理器，并返回 `{type:"peach-userscript:paired",nonce,ok}`。取消不更改原配置。跨源或嵌套的设置页不能写入配对。只读检测与旧版手工配对继续使用原协议。
+
 脚本只在固定路径 `/integrations/peach-userscript-bridge` 的同源子框架内响应检测，HTTPS 支持自托管主机，HTTP 仅匹配本机。Peach 页面发出 `{type:"peach-userscript:probe",nonce}`，脚本校验父窗口、来源与 UUID nonce 后回报 `{type:"peach-userscript:ready",protocol:1,nonce,version,paired}`。`paired` 只表示 GM 存储中的有效地址等于当前 origin，不证明令牌仍有效；不回报地址或令牌。普通来源站点的子框架不运行添加逻辑。
 
 ## 发行平台商品号
