@@ -10,7 +10,7 @@
 // @supportURL   https://github.com/peach-mitao/peach-userscript/issues
 // @homepageURL  https://github.com/peach-mitao/peach-userscript
 // @license      AGPL-3.0-or-later
-// @version      0.7.23
+// @version      0.7.24
 // @description  Detect video codes on web pages, select titles, and send them to Peach for download and library import.
 // @description:zh-CN 识别网页中的番号，选择影片并交给 Peach 下载入库。
 // @description:zh-TW 識別網頁中的番號，選擇影片並交給 Peach 下載入庫。
@@ -76,6 +76,7 @@
   const SITE_RULES = __PEACH_JAV_SITES__;
   const STORAGE_BASE = 'peach.jav.base';
   const STORAGE_TOKEN = 'peach.jav.token';
+  const STORAGE_PAIRING = 'peach.jav.pairing';
   const STORAGE_ERRORS = 'peach.jav.errors';
   const STORAGE_DISPLAY = 'peach.jav.display';
   const STORAGE_ENABLED = 'peach.jav.enabled';
@@ -109,11 +110,34 @@
     let origin;
     try { origin = settings(location.origin, 'bridge-only').base; } catch { return; }
     if (window.parent === window || !document.querySelector('meta[name="peach-userscript-bridge"][content="1"]')) return;
+    let approved = null;
     addEventListener('message', event => {
-      if (event.source !== window.parent || event.origin !== origin || event.data?.type !== 'peach-userscript:probe'
-        || typeof event.data.nonce !== 'string' || !/^[a-f0-9-]{36}$/.test(event.data.nonce)) return;
-      window.parent.postMessage({ type: 'peach-userscript:ready', protocol: 1, nonce: event.data.nonce,
-        version: SCRIPT_VERSION, paired: configuration()?.base === origin }, origin);
+      if (event.source !== window.parent || event.origin !== origin
+        || typeof event.data?.nonce !== 'string' || !/^[a-f0-9-]{36}$/.test(event.data.nonce)) return;
+      const { type, nonce } = event.data;
+      const canPair = window.parent === window.top && typeof GM_setValue === 'function';
+      if (type === 'peach-userscript:probe') {
+        window.parent.postMessage({ type: 'peach-userscript:ready', protocol: 1, nonce,
+          version: SCRIPT_VERSION, paired: configuration()?.base === origin, capabilities: canPair ? ['pair'] : [] }, origin);
+      } else if (type === 'peach-userscript:pair' && canPair) {
+        approved = null;
+        const token = event.data.token;
+        if (typeof token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(token)
+          && window.confirm(`允许 Peach 用户脚本连接 ${origin} 吗？`)) {
+          approved = { nonce, token };
+        }
+        window.parent.postMessage({ type: 'peach-userscript:paired', nonce, ok: approved !== null }, origin);
+      } else if (type === 'peach-userscript:save' && canPair) {
+        if (!approved || approved.nonce !== nonce) return;
+        const { token } = approved;
+        approved = null;
+        let ok = false;
+        try {
+          GM_setValue(STORAGE_PAIRING, { base: origin, token });
+          ok = true;
+        } catch { /* 脚本管理器拒绝保存时由配置页显示连接结果。 */ }
+        window.parent.postMessage({ type: 'peach-userscript:saved', nonce, ok }, origin);
+      }
     });
     return;
   }
@@ -1394,6 +1418,8 @@
 
   function configuration() {
     try {
+      const paired = GM_getValue(STORAGE_PAIRING, null);
+      if (paired) return settings(paired.base, paired.token);
       return settings(GM_getValue(STORAGE_BASE, ''), GM_getValue(STORAGE_TOKEN, ''));
     } catch { return null; }
   }
@@ -1433,15 +1459,12 @@
     };
     const config = configuration();
     const local = config && updateCache.peach?.base === config.base ? updateCache.peach : null;
-    const remote = validVersion(updateCache.script?.version) ? updateCache.script.version : '';
-    const bundled = local?.userscript?.version;
-    const fromPeach = compareVersion(bundled, remote || '0.0.0') > 0;
-    const version = fromPeach ? bundled : remote;
+    const version = validVersion(updateCache.script?.version) ? updateCache.script.version : '';
     if (compareVersion(version, RUNNING_VERSION) > 0) return {
       key: `${updateInstallVersion === version ? 'install' : 'script'}:${version}`,
       kind: updateInstallVersion === version ? 'install' : 'script', version,
       message: updateInstallVersion === version ? '在脚本管理器完成更新后，刷新本页即可使用。' : `用户脚本 v${version} 可更新。`,
-      href: fromPeach && config ? `${config.base}/integrations/peach-jav.user.js` : RELEASE_INSTALL,
+      href: RELEASE_INSTALL,
     };
     if (local?.release?.state === 'available' && typeof local.release.latest_version === 'string') return {
       key: `peach:${config.base}:${local.release.latest_version}`, kind: 'peach',
@@ -1795,12 +1818,9 @@
                 finish(null, { version: version[0] });
               } else {
                 const body = JSON.parse(response.responseText);
-                if (!validVersion(body.userscript?.version) || !validVersion(body.userscript?.minimum_version)
-                  || typeof body.runtime?.version !== 'string' || typeof body.runtime?.build_id !== 'string'
+                if (typeof body.runtime?.version !== 'string' || typeof body.runtime?.build_id !== 'string'
                   || typeof body.release?.state !== 'string') throw new Error();
-                // 安装链接只由当前配置地址和固定路径组成。
-                finish(null, { base: config.base, runtime: body.runtime, release: body.release,
-                  userscript: { version: body.userscript.version, minimum_version: body.userscript.minimum_version } });
+                finish(null, { base: config.base, runtime: body.runtime, release: body.release });
               }
             } catch { failed(target + '返回的数据格式无效。'); }
           },
@@ -1826,9 +1846,10 @@
     updateChecking = false;
     const latest = readUpdateCache();
     if (results[0].status === 'fulfilled') latest.script = results[0].value;
+    else delete latest.script;
     if (config && results[1]?.status === 'fulfilled' && configuration()?.base === config.base) latest.peach = results[1].value;
     const errors = results.filter(result => result.status === 'rejected');
-    if (manual && errors.length) updateError = errors.map(result => result.reason.message).join(' ');
+    if (manual || results[0].status === 'rejected') updateError = errors.map(result => result.reason.message).join(' ');
     updateCache = latest;
     try { GM_setValue(STORAGE_UPDATES, JSON.stringify(latest)); } catch { /* 页面内保留本次结果。 */ }
     paintAllUpdates(); scheduleUpdateCheck();
@@ -2272,7 +2293,7 @@
     }
     const address = field('peach-base', 'Peach 地址', '可粘贴配对信息。', 'url');
     address.input.placeholder = 'https://peach.example.com';
-    address.input.value = String(GM_getValue(STORAGE_BASE, '') || '');
+    address.input.value = saved?.base || String(GM_getValue(STORAGE_BASE, '') || '');
     address.input.autofocus = !saved;
     const secret = field('peach-token', '专用令牌', '在 Peach「浏览器添加 JAV」中生成。', 'password');
     secret.input.placeholder = saved ? '已保存，留空保留' : '粘贴专用令牌';
@@ -2450,8 +2471,11 @@
         return;
       }
       try {
-        GM_setValue(STORAGE_TOKEN, config.token);
-        GM_setValue(STORAGE_BASE, config.base);
+        if (GM_getValue(STORAGE_PAIRING, null)) GM_setValue(STORAGE_PAIRING, config);
+        else {
+          GM_setValue(STORAGE_TOKEN, config.token);
+          GM_setValue(STORAGE_BASE, config.base);
+        }
         if(range !== 'off')GM_setValue(STORAGE_DISPLAY,range);
         GM_setValue(STORAGE_ENABLED,range !== 'off');
         GM_setValue(STORAGE_SOUND,sound.input.checked);

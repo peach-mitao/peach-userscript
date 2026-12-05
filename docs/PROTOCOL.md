@@ -4,11 +4,13 @@
 
 ## 配对与传输
 
-在 Peach 的浏览器添加设置中启用并生成专用令牌。脚本管理器将 Peach origin 和令牌保存在 `peach.jav.base` 与 `peach.jav.token`，作品操作和本机状态请求通过 `GM_xmlhttpRequest` 发往用户配置的 Peach origin。
+在 Peach 设置中连接浏览器。直接连接将 Peach origin 和专用令牌一并保存到脚本管理器的 `peach.jav.pairing`；旧手工配对沿用 `peach.jav.base` 与 `peach.jav.token`。作品操作和本机状态请求通过 `GM_xmlhttpRequest` 发往用户配置的 Peach origin。
 
-配对信息使用 JSON：`{"peach_pairing":1,"base":"https://peach.example.com","token":"专用令牌"}`。Peach 在令牌签发后可复制该信息；用户脚本在地址输入框粘贴时校验版本与字段，按配置的相同判据校验后填入表单，不自动保存。载荷上限 4,096 字符，不包含网盘凭据或来源站数据。
+旧版 Peach 的手工配对信息使用 JSON：`{"peach_pairing":1,"base":"https://peach.example.com","token":"专用令牌"}`。Peach 在令牌签发后可复制该信息；用户脚本在地址输入框粘贴时校验版本与字段，按配置的相同判据校验后填入表单，不自动保存。载荷上限 4,096 字符，不包含网盘凭据或来源站数据。
 
 ## 安装检测
+
+支持直接连接的桥在检测回复的 `capabilities` 中声明 `pair`。顶层 Peach 设置页向同源桥发送 `{type:"peach-userscript:pair",nonce,token}`。脚本在浏览器确认框显示来源地址，用户允许后暂存此次请求，并返回 `{type:"peach-userscript:paired",nonce,ok}`。设置页取得服务端确认后，以同一 nonce 发送 `peach-userscript:save`，脚本才保存地址与凭据并回报 `peach-userscript:saved` 和 ok。取消或未获服务端确认时保留原配对。跨源或嵌套的设置页不能写入配对。只读检测与旧版手工配对继续使用原协议。
 
 脚本只在固定路径 `/integrations/peach-userscript-bridge` 的同源子框架内响应检测，HTTPS 支持自托管主机，HTTP 仅匹配本机。Peach 页面发出 `{type:"peach-userscript:probe",nonce}`，脚本校验父窗口、来源与 UUID nonce 后回报 `{type:"peach-userscript:ready",protocol:1,nonce,version,paired}`。`paired` 只表示 GM 存储中的有效地址等于当前 origin，不证明令牌仍有效；不回报地址或令牌。普通来源站点的子框架不运行添加逻辑。
 

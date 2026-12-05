@@ -537,7 +537,7 @@ describe('JAV 用户脚本', () => {
       } finally { await close(); }
     });
 
-    it('已配对的更新读取使用专用令牌且安装链接固定在该 Peach origin', async () => {
+    it('已配对时用专用令牌查 Peach 应用更新，随附版本较高也不提示脚本更新', async () => {
       const { page, close } = await open(browser, { url: 'https://missav.ws/', title: '首页', html: '', updateAutomatic: false });
       try {
         await waitUpdates(page, 2);
@@ -555,20 +555,20 @@ describe('JAV 用户脚本', () => {
         });
         assert.equal(local.url, `${BASE}/api/jav-browser/updates`);
         assert.equal(local.headers.Authorization, `Bearer ${TOKEN}`);
-        await updatePanel(page).getByRole('link', { name: '更新用户脚本' }).waitFor();
-        assert.equal(await updatePanel(page).getByRole('link', { name: '更新用户脚本' }).getAttribute('href'), `${BASE}/integrations/peach-jav.user.js`);
+        await updatePanel(page).getByRole('link', { name: '查看 Peach 更新' }).first().waitFor();
+        assert.equal(await updatePanel(page).getByRole('link', { name: '更新用户脚本' }).count(), 0);
         assert.equal(await page.evaluate(() => window.javMock.values['peach.jav.installed-version']), VERSION);
       } finally { await close(); }
     });
 
     for (const example of [
-      { remote: '9.3.0', local: '9.2.0', version: '9.3.0', source: 'sleazy' },
-      { remote: '9.2.0', local: '9.3.0', version: '9.3.0', source: 'peach' },
-      { remote: '9.3.0', local: '9.3.0', version: '9.3.0', source: 'sleazy' },
-      { remote: null, local: '9.2.0', version: '9.2.0', source: 'peach' },
-      { remote: '9.2.0', local: null, version: '9.2.0', source: 'sleazy' },
-      { remote: '9.10.0', local: '9.9.0', version: '9.10.0', source: 'sleazy' },
-    ]) it(`双源更新 remote=${example.remote} local=${example.local} 采用 ${example.source} ${example.version}`, async () => {
+      { remote: '9.3.0', local: '9.2.0' },
+      { remote: '9.2.0', local: '9.3.0' },
+      { remote: '9.3.0', local: '9.3.0' },
+      { remote: null, local: '9.2.0' },
+      { remote: '9.2.0', local: null },
+      { remote: '9.10.0', local: '9.9.0' },
+    ]) it(`公开版本 ${example.remote} 与本机随附版本 ${example.local} 分别判断`, async () => {
       const { page, close } = await open(browser, {url:'https://missav.ws/',title:'首页',html:'',updateAutomatic:false});
       try {
         await waitUpdates(page, 2);
@@ -585,9 +585,20 @@ describe('JAV 用户脚本', () => {
         assert.equal(requests[0]!.headers.Authorization,undefined);
         assert.equal(requests[1]!.url,`${BASE}/api/jav-browser/updates`);
         const install = updatePanel(page).getByRole('link',{name:'更新用户脚本',exact:true});
-        await install.waitFor();
-        assert.equal(await install.getAttribute('href'),example.source==='peach'?`${BASE}/integrations/peach-jav.user.js`:'https://update.sleazyfork.org/scripts/600821/Peach%20%E7%94%A8%E6%88%B7%E8%84%9A%E6%9C%AC.user.js');
-        assert.ok((await updatePanel(page).getByLabel('用户脚本更新状态').innerText()).includes(`v${example.version}`));
+        if (example.remote) {
+          await install.waitFor();
+          assert.equal(await install.getAttribute('href'), 'https://update.sleazyfork.org/scripts/600821/Peach%20%E7%94%A8%E6%88%B7%E8%84%9A%E6%9C%AC.user.js');
+          assert.ok((await updatePanel(page).getByLabel('用户脚本更新状态').innerText()).includes(`v${example.remote}`));
+        } else {
+          assert.equal(await install.count(), 0);
+          await updatePanel(page).getByRole('button', { name: 'Peach 设置与更新', exact: true }).click();
+          await updatePanel(page).getByRole('button', { name: 'Peach 设置', exact: true }).click();
+          const settings = settingsDialog(page);
+          await settings.getByRole('alert').filter({ hasText: '无法访问脚本发行站' }).waitFor();
+          assert.equal(await settings.getByRole('link', { name: '更新用户脚本', exact: true }).count(), 0);
+          assert.ok(await settings.getByRole('button', { name: '检查更新', exact: true }).isEnabled());
+          assert.equal(await page.evaluate(() => window.javMock.updates.length), 2);
+        }
       } finally { await close(); }
     });
 
@@ -3474,11 +3485,69 @@ describe('JAV 用户脚本', () => {
           document.querySelector<HTMLIFrameElement>('#bridge')!.contentWindow!.postMessage({ type: 'peach-userscript:probe', nonce }, location.origin);
         });
       });
-      assert.deepEqual(Object.keys(result).sort(), ['nonce', 'paired', 'protocol', 'type', 'version']);
+      assert.deepEqual(Object.keys(result).sort(), ['capabilities', 'nonce', 'paired', 'protocol', 'type', 'version']);
+      assert.deepEqual(result.capabilities, []);
       assert.equal(result.version, VERSION);
       assert.equal(result.paired, true);
       assert.equal(JSON.stringify(result).includes(TOKEN), false);
       assert.equal(await frame.locator(ROOT).count(), 0);
+    } finally { await context.close(); }
+  });
+
+  it('浏览器在确认 Peach 地址后保存配对，取消连接保留先前实例', async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    try {
+      const bridgePath = '/integrations/peach-userscript-bridge';
+      await context.route('**/*', route => route.fulfill({ contentType:'text/html',
+        body:new URL(route.request().url()).pathname === bridgePath
+          ? '<meta name="peach-userscript-bridge" content="1">' : `<iframe src="${bridgePath}"></iframe>` }));
+      await page.goto(BASE);
+      const frame = page.frames().find(frame => frame.url().endsWith(bridgePath))!;
+      const previous = { base: 'https://previous.example.invalid', token:'previous-test-token' };
+      await frame.evaluate(previous => {
+        localStorage.setItem('peach.jav.pairing', JSON.stringify(previous));
+        Object.assign(window, {
+          GM_getValue: (key: string, fallback: unknown) => JSON.parse(localStorage.getItem(key) || 'null') ?? fallback,
+          GM_setValue: (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value)),
+        });
+      }, previous);
+      await frame.addScriptTag({ content: SCRIPT });
+      const token = 'x'.repeat(43);
+      for (const allow of [false, true]) {
+        const nonce = await page.evaluate(() => crypto.randomUUID());
+        const dialog = page.waitForEvent('dialog');
+        const reply = page.evaluate(({token,nonce}) => new Promise(resolve => {
+          const receive = (event: MessageEvent) => {
+            if (event.data?.type === 'peach-userscript:paired' && event.data.nonce === nonce) {
+              window.removeEventListener('message', receive);
+              resolve(Object.keys(event.data).sort().join(',') === 'nonce,ok,type' && event.data.ok);
+            }
+          };
+          window.addEventListener('message', receive);
+          document.querySelector('iframe')!.contentWindow!.postMessage({type:'peach-userscript:pair',nonce,token}, location.origin);
+        }), {token,nonce});
+        const prompt = await dialog;
+        assert.ok(prompt.message().includes(BASE));
+        if (allow) await prompt.accept(); else await prompt.dismiss();
+        assert.equal(await reply, allow);
+        assert.deepEqual(await frame.evaluate(() => JSON.parse(localStorage.getItem('peach.jav.pairing') || 'null')),
+          previous);
+        if (allow) {
+          const saved = await page.evaluate(nonce => new Promise(resolve => {
+            const receive = (event: MessageEvent) => {
+              if (event.data?.type !== 'peach-userscript:saved' || event.data.nonce !== nonce) return;
+              window.removeEventListener('message', receive);
+              resolve(event.data.ok);
+            };
+            window.addEventListener('message', receive);
+            document.querySelector('iframe')!.contentWindow!.postMessage({type:'peach-userscript:save',nonce}, location.origin);
+          }), nonce);
+          assert.equal(saved, true);
+          assert.deepEqual(await frame.evaluate(() => JSON.parse(localStorage.getItem('peach.jav.pairing')!)),
+            { base:BASE, token });
+        }
+      }
     } finally { await context.close(); }
   });
 });

@@ -25,7 +25,7 @@ The browser must trust Peach's HTTPS certificate; HTTP is supported only on loop
 
 ## Updates
 
-**Check for updates** compares the Sleazy release with the script bundled in your paired Peach instance and opens the newer source. Sleazy is preferred when versions match. Updates are installed through your userscript manager; open pages may need a refresh.
+**Check for updates** checks the public Sleazy release and offers an update when it is newer than your installed version. Updates are installed through your userscript manager; open pages may need a refresh.
 
 Automatic retries, page-wide submission and local performer data require the corresponding Peach interfaces. An older packaged Peach build may need an update; installing the script does not upgrade Peach itself. See the [bilingual version history](https://github.com/peach-mitao/peach-userscript/blob/main/CHANGELOG.md), starting with **0.3.0 — Initial release**, for changes and compatibility notes.
 

@@ -4,7 +4,7 @@
 
 Send video codes from supported pages to your self-hosted Peach instance.
 
-[Install script](https://raw.githubusercontent.com/peach-mitao/peach-userscript/main/dist/peach-jav.user.js) · [Peach](https://github.com/peach-mitao/peach) · [Site rules](docs/SITES.md) · [简体中文](README.zh-CN.md)
+[Install script](https://update.sleazyfork.org/scripts/600821/Peach%20%E7%94%A8%E6%88%B7%E8%84%9A%E6%9C%AC.user.js) · [Peach](https://github.com/peach-mitao/peach) · [Site rules](docs/SITES.md) · [简体中文](README.zh-CN.md)
 
 [![CI](https://img.shields.io/github/actions/workflow/status/peach-mitao/peach-userscript/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/peach-mitao/peach-userscript/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue?logo=gnu&logoColor=white)](LICENSE)
@@ -19,10 +19,10 @@ Send video codes from supported pages to your self-hosted Peach instance.
 
 ## Setup
 
-1. Install [Tampermonkey](https://www.tampermonkey.net/) and the [userscript](https://raw.githubusercontent.com/peach-mitao/peach-userscript/main/dist/peach-jav.user.js). In Chrome, Edge and other Chromium browsers, turn on **Allow User Scripts** or developer mode in Tampermonkey's extension details; see the [Tampermonkey permission guide](https://www.tampermonkey.net/faq.php?locale=en&q=Q209).
-2. Configure a download channel, target folder and mount path in Peach.
-3. Enable browser integration in Peach's download settings and generate a dedicated token.
-4. Enter your Peach address and token in the script menu, then allow the connection.
+1. Install [Tampermonkey](https://www.tampermonkey.net/) and the [userscript](https://update.sleazyfork.org/scripts/600821/Peach%20%E7%94%A8%E6%88%B7%E8%84%9A%E6%9C%AC.user.js). In Chrome, Edge and other Chromium browsers, turn on **Allow User Scripts** or developer mode in Tampermonkey's extension details; see the [Tampermonkey permission guide](https://www.tampermonkey.net/faq.php?locale=en&q=Q209).
+2. Open your Peach instance, choose **Connect this browser** in its userscript settings, and confirm the address. Open a supported title page to check your library.
+3. To download, configure a local download client or cloud drive and its target folder in Peach, then select the default channel. Library lookups work without a channel.
+4. With an older Peach instance, enter its address and dedicated token in the script menu.
 
 The browser must trust Peach's HTTPS certificate; HTTP is supported only on loopback addresses. Supported sites are maintained in [site rules](docs/SITES.md); registration does not establish live-site or end-to-end verification.
 
