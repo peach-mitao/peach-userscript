@@ -537,7 +537,7 @@ describe('JAV 用户脚本', () => {
       } finally { await close(); }
     });
 
-    it('已配对的更新读取使用专用令牌且安装链接固定在该 Peach origin', async () => {
+    it('已配对时用专用令牌查 Peach 应用更新，随附版本较高也不提示脚本更新', async () => {
       const { page, close } = await open(browser, { url: 'https://missav.ws/', title: '首页', html: '', updateAutomatic: false });
       try {
         await waitUpdates(page, 2);
@@ -555,20 +555,20 @@ describe('JAV 用户脚本', () => {
         });
         assert.equal(local.url, `${BASE}/api/jav-browser/updates`);
         assert.equal(local.headers.Authorization, `Bearer ${TOKEN}`);
-        await updatePanel(page).getByRole('link', { name: '更新用户脚本' }).waitFor();
-        assert.equal(await updatePanel(page).getByRole('link', { name: '更新用户脚本' }).getAttribute('href'), `${BASE}/integrations/peach-jav.user.js`);
+        await updatePanel(page).getByRole('link', { name: '查看 Peach 更新' }).first().waitFor();
+        assert.equal(await updatePanel(page).getByRole('link', { name: '更新用户脚本' }).count(), 0);
         assert.equal(await page.evaluate(() => window.javMock.values['peach.jav.installed-version']), VERSION);
       } finally { await close(); }
     });
 
     for (const example of [
-      { remote: '9.3.0', local: '9.2.0', version: '9.3.0', source: 'sleazy' },
-      { remote: '9.2.0', local: '9.3.0', version: '9.3.0', source: 'peach' },
-      { remote: '9.3.0', local: '9.3.0', version: '9.3.0', source: 'sleazy' },
-      { remote: null, local: '9.2.0', version: '9.2.0', source: 'peach' },
-      { remote: '9.2.0', local: null, version: '9.2.0', source: 'sleazy' },
-      { remote: '9.10.0', local: '9.9.0', version: '9.10.0', source: 'sleazy' },
-    ]) it(`双源更新 remote=${example.remote} local=${example.local} 采用 ${example.source} ${example.version}`, async () => {
+      { remote: '9.3.0', local: '9.2.0' },
+      { remote: '9.2.0', local: '9.3.0' },
+      { remote: '9.3.0', local: '9.3.0' },
+      { remote: null, local: '9.2.0' },
+      { remote: '9.2.0', local: null },
+      { remote: '9.10.0', local: '9.9.0' },
+    ]) it(`公开版本 ${example.remote} 与本机随附版本 ${example.local} 分别判断`, async () => {
       const { page, close } = await open(browser, {url:'https://missav.ws/',title:'首页',html:'',updateAutomatic:false});
       try {
         await waitUpdates(page, 2);
@@ -585,9 +585,14 @@ describe('JAV 用户脚本', () => {
         assert.equal(requests[0]!.headers.Authorization,undefined);
         assert.equal(requests[1]!.url,`${BASE}/api/jav-browser/updates`);
         const install = updatePanel(page).getByRole('link',{name:'更新用户脚本',exact:true});
-        await install.waitFor();
-        assert.equal(await install.getAttribute('href'),example.source==='peach'?`${BASE}/integrations/peach-jav.user.js`:'https://update.sleazyfork.org/scripts/600821/Peach%20%E7%94%A8%E6%88%B7%E8%84%9A%E6%9C%AC.user.js');
-        assert.ok((await updatePanel(page).getByLabel('用户脚本更新状态').innerText()).includes(`v${example.version}`));
+        if (example.remote) {
+          await install.waitFor();
+          assert.equal(await install.getAttribute('href'), 'https://update.sleazyfork.org/scripts/600821/Peach%20%E7%94%A8%E6%88%B7%E8%84%9A%E6%9C%AC.user.js');
+          assert.ok((await updatePanel(page).getByLabel('用户脚本更新状态').innerText()).includes(`v${example.remote}`));
+        } else {
+          await updatePanel(page).getByRole('alert').waitFor();
+          assert.equal(await install.count(), 0);
+        }
       } finally { await close(); }
     });
 

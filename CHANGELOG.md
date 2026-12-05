@@ -10,6 +10,10 @@ Entries are written for users to scan: one sentence each, saying where something
 
 - **Browser connection** lets you connect from Peach settings and check your library without copying a token. / 在 Peach 设置中可直接连接当前浏览器，查馆藏时无需复制令牌。
 
+### Changed / 变更
+
+- **Script updates** open the public Sleazy release when it is newer than your installed version. / 脚本仅在 Sleazy 公开版本较新时提供更新入口。
+
 ## 0.7.23 — 2026-12-01
 
 ### Fixed / 修复

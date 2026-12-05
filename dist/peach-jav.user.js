@@ -1672,15 +1672,12 @@
     };
     const config = configuration();
     const local = config && updateCache.peach?.base === config.base ? updateCache.peach : null;
-    const remote = validVersion(updateCache.script?.version) ? updateCache.script.version : '';
-    const bundled = local?.userscript?.version;
-    const fromPeach = compareVersion(bundled, remote || '0.0.0') > 0;
-    const version = fromPeach ? bundled : remote;
+    const version = validVersion(updateCache.script?.version) ? updateCache.script.version : '';
     if (compareVersion(version, RUNNING_VERSION) > 0) return {
       key: `${updateInstallVersion === version ? 'install' : 'script'}:${version}`,
       kind: updateInstallVersion === version ? 'install' : 'script', version,
       message: updateInstallVersion === version ? '在脚本管理器完成更新后，刷新本页即可使用。' : `用户脚本 v${version} 可更新。`,
-      href: fromPeach && config ? `${config.base}/integrations/peach-jav.user.js` : RELEASE_INSTALL,
+      href: RELEASE_INSTALL,
     };
     if (local?.release?.state === 'available' && typeof local.release.latest_version === 'string') return {
       key: `peach:${config.base}:${local.release.latest_version}`, kind: 'peach',
@@ -2034,12 +2031,9 @@
                 finish(null, { version: version[0] });
               } else {
                 const body = JSON.parse(response.responseText);
-                if (!validVersion(body.userscript?.version) || !validVersion(body.userscript?.minimum_version)
-                  || typeof body.runtime?.version !== 'string' || typeof body.runtime?.build_id !== 'string'
+                if (typeof body.runtime?.version !== 'string' || typeof body.runtime?.build_id !== 'string'
                   || typeof body.release?.state !== 'string') throw new Error();
-                // 安装链接只由当前配置地址和固定路径组成。
-                finish(null, { base: config.base, runtime: body.runtime, release: body.release,
-                  userscript: { version: body.userscript.version, minimum_version: body.userscript.minimum_version } });
+                finish(null, { base: config.base, runtime: body.runtime, release: body.release });
               }
             } catch { failed(target + '返回的数据格式无效。'); }
           },
@@ -2065,9 +2059,10 @@
     updateChecking = false;
     const latest = readUpdateCache();
     if (results[0].status === 'fulfilled') latest.script = results[0].value;
+    else delete latest.script;
     if (config && results[1]?.status === 'fulfilled' && configuration()?.base === config.base) latest.peach = results[1].value;
     const errors = results.filter(result => result.status === 'rejected');
-    if (manual && errors.length) updateError = errors.map(result => result.reason.message).join(' ');
+    if (manual || results[0].status === 'rejected') updateError = errors.map(result => result.reason.message).join(' ');
     updateCache = latest;
     try { GM_setValue(STORAGE_UPDATES, JSON.stringify(latest)); } catch { /* 页面内保留本次结果。 */ }
     paintAllUpdates(); scheduleUpdateCheck();

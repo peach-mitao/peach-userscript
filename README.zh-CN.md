@@ -4,7 +4,7 @@
 
 从支持的页面向自己的 Peach 提交影片编号。
 
-[安装脚本](https://raw.githubusercontent.com/peach-mitao/peach-userscript/main/dist/peach-jav.user.js) · [Peach 应用](https://github.com/peach-mitao/peach) · [站点规则](docs/SITES.md) · [English](README.md)
+[安装脚本](https://update.sleazyfork.org/scripts/600821/Peach%20%E7%94%A8%E6%88%B7%E8%84%9A%E6%9C%AC.user.js) · [Peach 应用](https://github.com/peach-mitao/peach) · [站点规则](docs/SITES.md) · [English](README.md)
 
 [![CI](https://img.shields.io/github/actions/workflow/status/peach-mitao/peach-userscript/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/peach-mitao/peach-userscript/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue?logo=gnu&logoColor=white)](LICENSE)
@@ -19,7 +19,7 @@
 
 ## 配置
 
-1. 安装 [Tampermonkey](https://www.tampermonkey.net/) 和[用户脚本](https://raw.githubusercontent.com/peach-mitao/peach-userscript/main/dist/peach-jav.user.js)。Chrome、Edge 等 Chromium 浏览器还需在 Tampermonkey 扩展详情中开启「允许用户脚本」或开发者模式，见 [Tampermonkey 权限设置说明](https://www.tampermonkey.net/faq.php?locale=zh_CN&q=Q209)。
+1. 安装 [Tampermonkey](https://www.tampermonkey.net/) 和[用户脚本](https://update.sleazyfork.org/scripts/600821/Peach%20%E7%94%A8%E6%88%B7%E8%84%9A%E6%9C%AC.user.js)。Chrome、Edge 等 Chromium 浏览器还需在 Tampermonkey 扩展详情中开启「允许用户脚本」或开发者模式，见 [Tampermonkey 权限设置说明](https://www.tampermonkey.net/faq.php?locale=zh_CN&q=Q209)。
 2. 打开自己的 Peach，在浏览器脚本设置里点「连接此浏览器」，核对弹出的 Peach 地址后允许连接。打开支持的作品页即可查馆藏。
 3. 需要下载时，在 Peach 配置本地下载器或网盘及目标目录，并选择脚本使用的默认渠道。只查馆藏可以跳过这一步。
 4. 旧版 Peach 仍可通过脚本菜单填写地址和专用令牌。
