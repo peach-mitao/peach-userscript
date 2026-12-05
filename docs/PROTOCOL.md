@@ -4,9 +4,9 @@
 
 ## 配对与传输
 
-在 Peach 的浏览器添加设置中启用并生成专用令牌。脚本管理器将 Peach origin 和令牌保存在 `peach.jav.base` 与 `peach.jav.token`，作品操作和本机状态请求通过 `GM_xmlhttpRequest` 发往用户配置的 Peach origin。
+在 Peach 设置中连接浏览器。直接连接将 Peach origin 和专用令牌一并保存到脚本管理器的 `peach.jav.pairing`；旧手工配对沿用 `peach.jav.base` 与 `peach.jav.token`。作品操作和本机状态请求通过 `GM_xmlhttpRequest` 发往用户配置的 Peach origin。
 
-配对信息使用 JSON：`{"peach_pairing":1,"base":"https://peach.example.com","token":"专用令牌"}`。Peach 在令牌签发后可复制该信息；用户脚本在地址输入框粘贴时校验版本与字段，按配置的相同判据校验后填入表单，不自动保存。载荷上限 4,096 字符，不包含网盘凭据或来源站数据。
+旧版 Peach 的手工配对信息使用 JSON：`{"peach_pairing":1,"base":"https://peach.example.com","token":"专用令牌"}`。Peach 在令牌签发后可复制该信息；用户脚本在地址输入框粘贴时校验版本与字段，按配置的相同判据校验后填入表单，不自动保存。载荷上限 4,096 字符，不包含网盘凭据或来源站数据。
 
 ## 安装检测
 
