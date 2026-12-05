@@ -590,8 +590,14 @@ describe('JAV 用户脚本', () => {
           assert.equal(await install.getAttribute('href'), 'https://update.sleazyfork.org/scripts/600821/Peach%20%E7%94%A8%E6%88%B7%E8%84%9A%E6%9C%AC.user.js');
           assert.ok((await updatePanel(page).getByLabel('用户脚本更新状态').innerText()).includes(`v${example.remote}`));
         } else {
-          await updatePanel(page).getByRole('alert').waitFor();
           assert.equal(await install.count(), 0);
+          await updatePanel(page).getByRole('button', { name: 'Peach 设置与更新', exact: true }).click();
+          await updatePanel(page).getByRole('button', { name: 'Peach 设置', exact: true }).click();
+          const settings = settingsDialog(page);
+          await settings.getByRole('alert').filter({ hasText: '无法访问脚本发行站' }).waitFor();
+          assert.equal(await settings.getByRole('link', { name: '更新用户脚本', exact: true }).count(), 0);
+          assert.ok(await settings.getByRole('button', { name: '检查更新', exact: true }).isEnabled());
+          assert.equal(await page.evaluate(() => window.javMock.updates.length), 2);
         }
       } finally { await close(); }
     });
