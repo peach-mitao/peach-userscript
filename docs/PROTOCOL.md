@@ -12,7 +12,7 @@
 
 支持直接连接的桥在检测回复的 `capabilities` 中声明 `pair`。顶层 Peach 设置页向同源桥发送 `{type:"peach-userscript:pair",nonce,token}`。脚本在浏览器确认框显示来源地址，用户允许后暂存此次请求，并返回 `{type:"peach-userscript:paired",nonce,ok}`。设置页取得服务端确认后，以同一 nonce 发送 `peach-userscript:save`，脚本才保存地址与凭据并回报 `peach-userscript:saved` 和 ok。取消或未获服务端确认时保留原配对。跨源或嵌套的设置页不能写入配对。只读检测与旧版手工配对继续使用原协议。
 
-脚本只在固定路径 `/integrations/peach-userscript-bridge` 的同源子框架内响应检测，HTTPS 支持自托管主机，HTTP 仅匹配本机。Peach 页面发出 `{type:"peach-userscript:probe",nonce}`，脚本校验父窗口、来源与 UUID nonce 后回报 `{type:"peach-userscript:ready",protocol:1,nonce,version,paired}`。`paired` 只表示 GM 存储中的有效地址等于当前 origin，不证明令牌仍有效；不回报地址或令牌。普通来源站点的子框架不运行添加逻辑。
+脚本只在固定路径 `/integrations/peach-userscript-bridge` 的同源子框架内响应检测，HTTPS 支持自托管主机，HTTP 支持本机回环和 RFC 1918 私有 IPv4。Peach 页面发出 `{type:"peach-userscript:probe",nonce}`，脚本校验父窗口、来源与 UUID nonce 后回报 `{type:"peach-userscript:ready",protocol:1,nonce,version,paired}`。`paired` 只表示 GM 存储中的有效地址等于当前 origin，不证明令牌仍有效；不回报地址或令牌。普通来源站点的子框架不运行添加逻辑。
 
 ## 发行平台商品号
 
@@ -24,7 +24,7 @@ SOD 特典版的商品号在通常版后加 `v`（`1sdjs00304v`，官方番号 S
 
 脚本只读取详情表中的「メーカー品番」「品番」等明确身份字段，不把「配信品番」与厂家番号混为一谈。多个字段矛盾时阻止添加；请求保留尾字母，响应须与所提交字段一致。通用提取覆盖 KIRARI 的 `MKBD-S`／`MKD-S` 和二至四位序号的日期式番号。HTTP 404／405 提示升级 Peach，429 提示稍后查询，5xx 提示服务故障；不将这些故障显示为番号缺失。
 
-地址接受 HTTPS；HTTP 仅接受 `localhost`、`127.0.0.1`、`[::1]`。地址须为 origin，不能带用户名、密码、路径、查询或片段。令牌不能为空，最多 256 字符，不接受换行。请求使用 `Authorization: Bearer <专用令牌>`，`Accept: application/json`，`anonymous: true`，业务请求单次超时 60 秒。`@connect *` 用于自选 Peach 地址；带令牌的请求目标始终来自有效配置，独立发行检查使用下文固定的官方元数据地址。
+地址接受 HTTPS；HTTP 仅接受 `localhost`、`127.0.0.1`、`[::1]` 和 RFC 1918 私有 IPv4；配对确认会提示局域网 HTTP 不加密令牌。地址须为 origin，不能带用户名、密码、路径、查询或片段。令牌不能为空，最多 256 字符，不接受换行。请求使用 `Authorization: Bearer <专用令牌>`，`Accept: application/json`，`anonymous: true`，业务请求单次超时 60 秒。`@connect *` 用于自选 Peach 地址；带令牌的请求目标始终来自有效配置，独立发行检查使用下文固定的官方元数据地址。
 
 ## 检查更新
 

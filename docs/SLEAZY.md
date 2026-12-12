@@ -21,7 +21,7 @@ Send video codes from supported pages to your self-hosted Peach instance.
 3. Enable browser integration in Peach's download settings and generate a dedicated token.
 4. Enter your Peach address and token in the script settings, then allow the connection.
 
-The browser must trust Peach's HTTPS certificate; HTTP is supported only on loopback addresses. Supported sites include FANZA / DMM, MGS, JavDB, JavBus and MissAV. Page candidates are validated by Peach before submission.
+The browser must trust Peach's HTTPS certificate; HTTP supports loopback and private IPv4 addresses; tokens sent over LAN HTTP are unencrypted. Supported sites include FANZA / DMM, MGS, JavDB, JavBus and MissAV. Page candidates are validated by Peach before submission.
 
 ## Updates
 

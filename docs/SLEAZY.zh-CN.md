@@ -21,7 +21,7 @@
 3. 在 Peach 的下载设置中启用浏览器添加，并生成专用令牌。
 4. 在脚本设置填写 Peach 地址和令牌，允许脚本连接该地址。
 
-浏览器须信任 Peach 的 HTTPS 证书；HTTP 仅支持回环地址。支持 FANZA / DMM、MGS、JavDB、JavBus、MissAV 等站点。页面候选番号在提交前由 Peach 校验。
+浏览器须信任 Peach 的 HTTPS 证书；HTTP 支持回环与私有 IPv4 地址；局域网 HTTP 上的令牌未加密。支持 FANZA / DMM、MGS、JavDB、JavBus、MissAV 等站点。页面候选番号在提交前由 Peach 校验。
 
 ## 更新
 
