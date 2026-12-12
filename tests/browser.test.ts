@@ -1143,6 +1143,8 @@ describe('JAV 用户脚本', () => {
 
   for (const invalid of [
     { base: 'http://peach.example.invalid', token: TOKEN },
+    { base: 'http://172.32.0.1:8900', token: TOKEN },
+    { base: 'http://192.169.1.2:8900', token: TOKEN },
     { base: `${BASE}/abc`, token: TOKEN },
     { base: `${BASE}/?query=1`, token: TOKEN },
     { base: `${BASE}/#fragment`, token: TOKEN },
@@ -1166,8 +1168,9 @@ describe('JAV 用户脚本', () => {
     });
   }
 
-  for (const base of ['http://localhost:8099', 'http://127.0.0.1:8099', 'http://[::1]:8099']) {
-    it(`接受 HTTP 回环配置 ${base}`, async () => {
+  for (const base of ['http://localhost:8099', 'http://127.0.0.1:8099', 'http://[::1]:8099',
+    'http://192.168.50.230:8900', 'http://10.0.0.1:8900', 'http://172.31.0.1:8900']) {
+    it(`接受本机或私有 IPv4 HTTP 配置 ${base}`, async () => {
       const opened = await open(browser, { configured: false });
       const { page } = opened;
       try {
@@ -3494,7 +3497,40 @@ describe('JAV 用户脚本', () => {
     } finally { await context.close(); }
   });
 
-  it('浏览器在确认 Peach 地址后保存配对，取消连接保留先前实例', async () => {
+  it('局域网 HTTP 桥能发现脚本并请求用户确认', async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const lan = 'http://192.168.50.230:8900';
+    try {
+      await context.route('**/*', route => route.fulfill({ contentType: 'text/html', body:
+        new URL(route.request().url()).pathname === '/integrations/peach-userscript-bridge'
+          ? '<meta name="peach-userscript-bridge" content="1">'
+          : '<iframe id="bridge" src="/integrations/peach-userscript-bridge"></iframe>' }));
+      await page.goto(lan);
+      const frame = page.frames().find(item => item.url().endsWith('/integrations/peach-userscript-bridge'))!;
+      await frame.waitForLoadState();
+      await frame.evaluate(() => Object.assign(window, { GM_getValue: (_key: string, fallback: unknown) => fallback,
+        GM_setValue: () => {} }));
+      await frame.addScriptTag({ content: SCRIPT });
+      const result = await page.evaluate(async () => {
+        const nonce = '00000000-0000-4000-8000-000000000000';
+        return await new Promise<Record<string, unknown>>((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error('桥接无响应')), 2000);
+          const receive = (event: MessageEvent) => {
+            if (event.data?.type !== 'peach-userscript:ready' || event.data.nonce !== nonce) return;
+            clearTimeout(timer); removeEventListener('message', receive); resolve(event.data);
+          };
+          addEventListener('message', receive);
+          document.querySelector<HTMLIFrameElement>('#bridge')!.contentWindow!.postMessage({ type: 'peach-userscript:probe', nonce }, location.origin);
+        });
+      });
+      assert.equal(result.version, VERSION);
+      assert.equal(result.paired, false);
+      assert.deepEqual(result.capabilities, ['pair']);
+    } finally { await context.close(); }
+  });
+
+  for (const base of [BASE, 'http://192.168.50.230:8900']) it(`浏览器确认 ${base} 后保存配对，取消连接保留先前实例`, async () => {
     const context = await browser.newContext();
     const page = await context.newPage();
     try {
@@ -3502,7 +3538,7 @@ describe('JAV 用户脚本', () => {
       await context.route('**/*', route => route.fulfill({ contentType:'text/html',
         body:new URL(route.request().url()).pathname === bridgePath
           ? '<meta name="peach-userscript-bridge" content="1">' : `<iframe src="${bridgePath}"></iframe>` }));
-      await page.goto(BASE);
+      await page.goto(base);
       const frame = page.frames().find(frame => frame.url().endsWith(bridgePath))!;
       const previous = { base: 'https://previous.example.invalid', token:'previous-test-token' };
       await frame.evaluate(previous => {
@@ -3515,7 +3551,7 @@ describe('JAV 用户脚本', () => {
       await frame.addScriptTag({ content: SCRIPT });
       const token = 'x'.repeat(43);
       for (const allow of [false, true]) {
-        const nonce = await page.evaluate(() => crypto.randomUUID());
+        const nonce = '00000000-0000-4000-8000-000000000000';
         const dialog = page.waitForEvent('dialog');
         const reply = page.evaluate(({token,nonce}) => new Promise(resolve => {
           const receive = (event: MessageEvent) => {
@@ -3528,7 +3564,8 @@ describe('JAV 用户脚本', () => {
           document.querySelector('iframe')!.contentWindow!.postMessage({type:'peach-userscript:pair',nonce,token}, location.origin);
         }), {token,nonce});
         const prompt = await dialog;
-        assert.ok(prompt.message().includes(BASE));
+        assert.ok(prompt.message().includes(base));
+        if (base.startsWith('http:')) assert.match(prompt.message(), /未加密/);
         if (allow) await prompt.accept(); else await prompt.dismiss();
         assert.equal(await reply, allow);
         assert.deepEqual(await frame.evaluate(() => JSON.parse(localStorage.getItem('peach.jav.pairing') || 'null')),
@@ -3545,7 +3582,7 @@ describe('JAV 用户脚本', () => {
           }), nonce);
           assert.equal(saved, true);
           assert.deepEqual(await frame.evaluate(() => JSON.parse(localStorage.getItem('peach.jav.pairing')!)),
-            { base:BASE, token });
+            { base, token });
         }
       }
     } finally { await context.close(); }

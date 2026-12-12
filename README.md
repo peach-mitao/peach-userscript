@@ -24,7 +24,7 @@ Send video codes from supported pages to your self-hosted Peach instance.
 3. To download, configure a local download client or cloud drive and its target folder in Peach, then select the default channel. Library lookups work without a channel.
 4. With an older Peach instance, enter its address and dedicated token in the script menu.
 
-The browser must trust Peach's HTTPS certificate; HTTP is supported only on loopback addresses. Supported sites are maintained in [site rules](docs/SITES.md); registration does not establish live-site or end-to-end verification.
+The browser must trust Peach's HTTPS certificate; HTTP supports loopback and private IPv4 addresses; tokens sent over LAN HTTP are unencrypted. Supported sites are maintained in [site rules](docs/SITES.md); registration does not establish live-site or end-to-end verification.
 
 ## Privacy
 

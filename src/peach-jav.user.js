@@ -10,7 +10,7 @@
 // @supportURL   https://github.com/peach-mitao/peach-userscript/issues
 // @homepageURL  https://github.com/peach-mitao/peach-userscript
 // @license      AGPL-3.0-or-later
-// @version      0.7.24
+// @version      0.7.25
 // @description  Detect video codes on web pages, select titles, and send them to Peach for download and library import.
 // @description:zh-CN 识别网页中的番号，选择影片并交给 Peach 下载入库。
 // @description:zh-TW 識別網頁中的番號，選擇影片並交給 Peach 下載入庫。
@@ -123,7 +123,7 @@
         approved = null;
         const token = event.data.token;
         if (typeof token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(token)
-          && window.confirm(`允许 Peach 用户脚本连接 ${origin} 吗？`)) {
+          && window.confirm(`允许 Peach 用户脚本连接 ${origin} 吗？${origin.startsWith('http:') && !isLoopback(new URL(origin).hostname) ? '\n此连接未加密，令牌会通过局域网传输。' : ''}`)) {
           approved = { nonce, token };
         }
         window.parent.postMessage({ type: 'peach-userscript:paired', nonce, ok: approved !== null }, origin);
@@ -1401,11 +1401,21 @@
     refresh();
   }
 
+  function isLoopback(host) {
+    return ['localhost', '127.0.0.1', '[::1]'].includes(host);
+  }
+
+  function isPrivateHost(host) {
+    const parts = host.split('.');
+    if (parts.length !== 4 || parts.some(part => !/^\d+$/.test(part) || +part > 255)) return false;
+    const [a, b] = parts.map(Number);
+    return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+  }
+
   function settings(rawBase, rawToken) {
     const base = new URL(String(rawBase).trim());
     const token = String(rawToken).trim();
-    const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname);
-    if (!(base.protocol === 'https:' || (base.protocol === 'http:' && loopback))
+    if (!(base.protocol === 'https:' || (base.protocol === 'http:' && (isLoopback(base.hostname) || isPrivateHost(base.hostname))))
       || base.username || base.password || base.search || base.hash || base.pathname !== '/'
       || !token || token.length > 256 || /[\r\n]/.test(String(rawToken))) throw new Error();
     return { base: base.origin, token };
@@ -2463,7 +2473,7 @@
         invalid.setAttribute('aria-invalid', 'true');
         invalid.setAttribute('aria-describedby', `${invalid.id}-hint ${error.id}`);
         error.textContent = invalid === address.input
-          ? '请输入有效的 Peach 地址，不含路径、查询参数或账号密码。HTTP 仅支持本机地址。'
+          ? '请输入有效的 Peach 地址，不含路径、查询参数或账号密码。HTTP 仅支持本机或私有 IPv4 地址。'
           : '请输入专用令牌；更换 Peach 地址时需要重新填写令牌。';
         error.hidden = false;
         setConnectionOpen(true);
